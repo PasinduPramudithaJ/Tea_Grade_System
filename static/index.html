@@ -1,0 +1,605 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tea grade classifier</title>
+<style>
+:root{
+  --page:#f1f4f2; --surface:#ffffff; --ink:#26352d; --muted:#66746b; --leaf:#2f6b4f; --leaf-dark:#245640;
+  --amber:#b07a14; --brick:#a23b2a; --rule:#d3dbd6; --track:#e3e9e5; --soft:#9db3a6;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 var(--sans)}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+a{color:var(--leaf-dark)}
+.shell{display:grid;grid-template-columns:208px minmax(0,1fr);min-height:100vh}
+.rail{border-right:1px solid var(--rule);padding:30px 22px;position:sticky;top:0;height:100vh;align-self:start}
+.brand{font:600 24px/1.1 var(--serif);margin:0}
+.brand small{display:block;font:13px/1.4 var(--sans);color:var(--muted);margin-top:8px}
+nav{margin-top:36px}
+nav a{display:block;padding:9px 0 9px 14px;border-left:3px solid transparent;color:var(--ink);text-decoration:none}
+nav a:hover{background:rgba(47,107,79,.06)}
+nav a[aria-current=page]{border-left-color:var(--leaf);font-weight:600}
+nav .live{color:var(--amber);font-size:12px;margin-left:6px}
+.device{position:absolute;bottom:24px;left:22px;right:22px;color:var(--muted);font-size:12px}
+main{padding:34px clamp(20px,4vw,56px) 90px;max-width:1280px;width:100%}
+h1{font:600 36px/1.1 var(--serif);margin:0 0 8px}
+h2{font:600 22px/1.2 var(--serif);margin:0 0 12px}
+h3{font:600 17px/1.2 var(--serif);margin:0}
+.lead{color:var(--muted);margin:0 0 30px;max-width:64ch}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+button,select,input{font:inherit;color:inherit}
+.btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--leaf);background:var(--leaf);color:#fff;border-radius:4px;padding:9px 16px;cursor:pointer;font-weight:600}
+.btn:hover{background:var(--leaf-dark)}
+.btn.ghost{background:transparent;color:var(--leaf-dark)}
+.btn.ghost:hover{background:rgba(47,107,79,.08)}
+.btn.danger{background:var(--brick);border-color:var(--brick)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+input[type=number],input[type=text],select{width:100%;border:1px solid var(--rule);background:var(--surface);border-radius:4px;padding:8px 10px}
+label.f{display:block}
+label.f span{display:block;font-size:13px;color:var(--muted);margin-bottom:3px}
+fieldset{border:0;border-top:1px solid var(--rule);margin:0;padding:18px 0 22px;min-width:0}
+legend{font:600 18px/1.2 var(--serif);padding:0 12px 0 0;float:left;width:100%;margin-bottom:12px}
+legend+*{clear:both}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}
+.checks label{display:flex;gap:10px;align-items:center;padding:4px 0;cursor:pointer}
+.checks input{width:17px;height:17px;accent-color:var(--leaf)}
+table{border-collapse:collapse;width:100%}
+th{font-weight:600;text-align:left;color:var(--muted);font-size:13px;border-bottom:1px solid var(--ink);padding:8px}
+td{padding:10px 8px;border-bottom:1px solid var(--rule);vertical-align:middle}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+.bar{height:10px;background:var(--track);border-radius:5px;overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--leaf);transition:width .3s}
+.err{color:var(--brick);font-weight:600;margin:10px 0 0}
+.empty{border:1px dashed var(--rule);padding:28px;color:var(--muted);max-width:60ch}
+
+/* test view */
+.test-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:48px;align-items:start}
+.drop{display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:center;text-align:center;min-height:380px;border:1.5px dashed var(--soft);border-radius:4px;cursor:pointer;padding:24px;background:rgba(255,255,255,.5)}
+.drop:hover,.drop.over{border-color:var(--leaf);background:#fff}
+.drop strong{font:600 20px var(--serif)}
+.photo{position:relative;display:inline-block;max-width:100%;line-height:0}
+.photo img{max-width:100%;max-height:480px;display:block;border-radius:2px}
+.photo svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.controls{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:end;margin-top:20px}
+.controls label.f{min-width:190px}
+.radios label{display:flex;gap:8px;align-items:center;cursor:pointer}
+.radios input{accent-color:var(--leaf)}
+.verdict{border-top:2px solid var(--ink);padding-top:16px;min-height:300px}
+.verdict .k{margin:0;color:var(--muted);font-size:14px}
+.grade-row{display:flex;align-items:center;gap:28px;margin:4px 0 2px}
+.grade{font:600 clamp(68px,9vw,120px)/1 var(--serif);letter-spacing:-.02em}
+.swatch{flex:none;width:92px;height:92px;border-radius:50%;border:1px solid rgba(0,0,0,.2);box-shadow:inset 0 0 0 7px rgba(255,255,255,.55)}
+.gname{margin:0 0 18px;max-width:52ch}
+.conf{margin-bottom:18px}
+.conf b{font:600 26px var(--serif)}
+.note{border-left:3px solid var(--amber);padding:2px 0 2px 12px;margin:0 0 18px}
+.probs{display:grid;gap:9px;margin:6px 0 20px}
+.prob{display:grid;grid-template-columns:64px minmax(0,1fr) 58px;gap:12px;align-items:center}
+.prob.top .bar>i{background:var(--leaf)}
+.prob:not(.top) .bar>i{background:var(--soft)}
+.prob .p{text-align:right;font-variant-numeric:tabular-nums}
+.saw{display:flex;gap:14px;align-items:center;color:var(--muted);font-size:13px}
+.saw img{width:84px;height:84px;object-fit:contain;background:repeating-conic-gradient(#e9eeea 0 25%,#fff 0 50%) 0 0/14px 14px;border-radius:50%}
+#compare{margin-top:48px;max-width:860px}
+.agree{margin:0 0 12px}
+tr.odd td:nth-child(2){color:var(--amber);font-weight:700}
+
+/* train view */
+.train-grid{display:grid;grid-template-columns:minmax(300px,410px) minmax(0,1fr);gap:56px;align-items:start}
+.ds td,.ds th{padding:6px 8px}
+.statusbar{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;border-top:2px solid var(--ink);padding-top:14px;margin-bottom:6px}
+.statusbar .state{font:600 20px var(--serif)}
+.mrow{border-bottom:1px solid var(--rule);padding:18px 0}
+.mrow header{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap;margin-bottom:10px}
+.st{font-size:13px;color:var(--muted)}
+.st.active{color:var(--amber);font-weight:600}
+.st.ok{color:var(--leaf-dark);font-weight:600}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.charts canvas{width:100%;height:100px;display:block;border-bottom:1px solid var(--rule)}
+.charts small{color:var(--muted);display:block;margin-top:4px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 8px;vertical-align:baseline}
+.sw:first-child{margin-left:0}
+pre.log{background:#1f2b24;color:#dbe7df;padding:14px;border-radius:4px;max-height:340px;overflow:auto;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+details summary{cursor:pointer;font-weight:600;padding:6px 0}
+
+/* results view */
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:30px 0 16px}
+.tabs button{border:1px solid var(--rule);background:transparent;border-radius:4px;padding:7px 14px;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.facts{margin:0 0 20px;max-width:80ch}
+.facts p{margin:0 0 6px}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:26px 22px}
+.gallery figure{margin:0}
+.gallery button{display:block;width:100%;border:1px solid var(--rule);background:#fff;padding:0;cursor:zoom-in;border-radius:2px}
+.gallery img{display:block;width:100%;height:auto}
+.gallery figcaption{margin-top:6px;font-size:14px}
+dialog{border:0;padding:0;background:transparent;max-width:min(1500px,96vw);width:96vw}
+dialog::backdrop{background:rgba(24,34,28,.82)}
+.lb{background:#fff;border-radius:4px;padding:14px;display:grid;gap:10px}
+.lb img{width:100%;max-height:calc(100vh - 150px);object-fit:contain}
+.lb .bar2{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+tr.pick{cursor:pointer}
+tr.pick:hover td{background:rgba(47,107,79,.05)}
+
+@media (min-width:901px){
+  .train-grid>div:last-child{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto;padding-right:4px}
+}
+@media (max-width:900px){
+  .shell{grid-template-columns:1fr}
+  .rail{position:static;height:auto;border-right:0;border-bottom:1px solid var(--rule);padding:16px 20px}
+  nav{margin-top:12px;display:flex;gap:6px;flex-wrap:wrap}
+  nav a{border-left:0;border-bottom:3px solid transparent;padding:6px 10px}
+  nav a[aria-current=page]{border-bottom-color:var(--leaf)}
+  .device{display:none}
+  .test-grid,.train-grid{grid-template-columns:1fr;gap:36px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="rail">
+    <p class="brand">Tea grade<small>BOP, BOPF and OP from liquor photos</small></p>
+    <nav aria-label="Sections">
+      <a href="#test" data-nav="test">Test a sample</a>
+      <a href="#train" data-nav="train">Train models<span class="live" id="live" hidden>running</span></a>
+      <a href="#results" data-nav="results">Results</a>
+    </nav>
+    <div class="device" id="device"></div>
+  </aside>
+
+  <main>
+    <!-- ======================= TEST ======================= -->
+    <section id="view-test" hidden>
+      <h1>Test a sample</h1>
+      <p class="lead">Upload a photo of brewed tea liquor and a trained model predicts its grade.</p>
+      <div class="test-grid">
+        <div>
+          <label class="drop" id="drop" for="file">
+            <strong>Drop a liquor photo here</strong>
+            <span>or choose a file</span>
+            <span class="small muted">JPG, PNG or WebP, up to 25 MB</span>
+          </label>
+          <input type="file" id="file" accept="image/*" hidden>
+          <div id="photoWrap" hidden>
+            <div class="photo"><img id="photo" alt="Uploaded tea liquor photo">
+              <svg id="ring" aria-hidden="true"><circle fill="none" stroke="#e0a526" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>
+            </div>
+          </div>
+          <div class="controls">
+            <label class="f"><span>Model</span><select id="model"></select></label>
+            <div class="radios" role="radiogroup" aria-label="Image type">
+              <label><input type="radio" name="itype" value="raw" checked> Raw photo: find and crop the cup</label>
+              <label><input type="radio" name="itype" value="preprocessed"> Already cropped: use as is</label>
+            </div>
+          </div>
+          <div class="controls" style="margin-top:12px">
+            <label class="checks" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="compareAll" style="accent-color:var(--leaf)"> Also run every trained model</label>
+            <button class="btn ghost" id="another" hidden type="button">Choose another image</button>
+          </div>
+        </div>
+        <div class="verdict" id="verdict" aria-live="polite">
+          <p class="muted">The predicted grade, its confidence and the colour the model saw will appear here.</p>
+        </div>
+      </div>
+      <div id="compare" hidden></div>
+    </section>
+
+    <!-- ======================= TRAIN ======================= -->
+    <section id="view-train" hidden>
+      <h1>Train models</h1>
+      <p class="lead">Choose the models to train. Early stopping ends each run once validation stops improving, and the best weights are kept.</p>
+      <div class="train-grid">
+        <form id="trainForm" autocomplete="off">
+          <fieldset>
+            <legend>Dataset</legend>
+            <div id="dataset" class="small muted">Checking data folder...</div>
+          </fieldset>
+          <fieldset>
+            <legend>Models</legend>
+            <div class="checks" id="modelChecks"></div>
+            <button type="button" class="btn ghost small" id="allModels" style="margin-top:8px">Select all</button>
+          </fieldset>
+          <fieldset>
+            <legend>Training</legend>
+            <div class="fields">
+              <label class="f"><span>Maximum epochs</span><input type="number" id="f_epochs" min="1" max="500" step="1"></label>
+              <label class="f"><span>Early stopping patience</span><input type="number" id="f_patience" min="1" max="100" step="1"></label>
+              <label class="f"><span>Stop on</span><select id="f_monitor"><option value="val_loss">Validation loss</option><option value="val_acc">Validation accuracy</option></select></label>
+              <label class="f"><span>Batch size</span><select id="f_batch_size"><option>8</option><option>16</option><option>32</option><option>64</option><option>128</option></select></label>
+              <label class="f"><span>Learning rate</span><input type="number" id="f_lr" min="0.0000001" max="1" step="any"></label>
+              <label class="f"><span>Optimizer</span><select id="f_optimizer"><option value="adamw">AdamW</option><option value="adam">Adam</option><option value="sgd">SGD</option></select></label>
+              <label class="f"><span>Image size (pixels)</span><input type="number" id="f_img_size" min="64" max="512" step="1"></label>
+              <label class="f"><span>Graph resolution (dpi)</span><input type="number" id="f_dpi" min="50" max="600" step="1"></label>
+            </div>
+            <details style="margin-top:14px"><summary>More settings</summary>
+              <div class="fields" style="margin-top:10px">
+                <label class="f"><span>Weight decay</span><input type="number" id="f_weight_decay" min="0" max="1" step="any"></label>
+                <label class="f"><span>Dropout</span><input type="number" id="f_dropout" min="0" max="0.9" step="any"></label>
+                <label class="f"><span>Label smoothing</span><input type="number" id="f_label_smoothing" min="0" max="0.5" step="any"></label>
+                <label class="f"><span>Colour jitter</span><input type="number" id="f_color_jitter" min="0" max="0.5" step="any"></label>
+              </div>
+              <div class="checks" style="margin-top:12px">
+                <label><input type="checkbox" id="f_pretrained" checked> Start from ImageNet weights</label>
+                <label><input type="checkbox" id="f_amp" checked> Mixed precision on GPU</label>
+                <label><input type="checkbox" id="f_class_weights" checked> Balance grades with unequal image counts</label>
+                <label><input type="checkbox" id="f_baselines" checked> Compare with SVM and random forest</label>
+              </div>
+            </details>
+          </fieldset>
+          <fieldset>
+            <legend>Hyper-parameter tuning</legend>
+            <div class="checks"><label><input type="checkbox" id="f_tune"> Search for the best settings first</label></div>
+            <div class="fields" style="margin-top:10px">
+              <label class="f"><span>Trials per model</span><input type="number" id="f_trials" min="1" max="200" step="1"></label>
+              <label class="f"><span>Epochs per trial</span><input type="number" id="f_trial_epochs" min="1" max="50" step="1"></label>
+            </div>
+            <p class="small muted" id="tuneNote" style="margin:10px 0 0" hidden>The search picks the optimizer, learning rate, batch size, weight decay, dropout, label smoothing and colour jitter, so those fields above are replaced by the best values found.</p>
+          </fieldset>
+          <button class="btn" type="submit" id="start">Start training</button>
+          <p class="err" id="trainErr" role="alert" hidden></p>
+        </form>
+
+        <div>
+          <div id="idle" class="empty">No training job has run in this session. Start one on the left; progress, charts and the log appear here.</div>
+          <div id="job" hidden>
+            <div class="statusbar">
+              <span class="state" id="jobState"></span>
+              <span class="muted" id="jobDetail"></span>
+              <button class="btn danger" id="stop" type="button" hidden>Stop training</button>
+            </div>
+            <p class="err" id="jobErr" hidden></p>
+            <div id="models"></div>
+            <details id="logBox" style="margin-top:18px"><summary>Training log</summary><pre class="log" id="log"></pre></details>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= RESULTS ======================= -->
+    <section id="view-results" hidden>
+      <h1>Results</h1>
+      <p class="lead">Metrics use the test split when data/test exists, otherwise the validation split. Select a row to see that model's graphs.</p>
+      <div id="resultsBody"></div>
+    </section>
+  </main>
+</div>
+
+<dialog id="lightbox"><div class="lb">
+  <div class="bar2"><strong id="lbTitle"></strong>
+    <span><button class="btn ghost" id="lbPrev" type="button">Previous</button> <button class="btn ghost" id="lbNext" type="button">Next</button>
+    <a class="btn ghost" id="lbOpen" target="_blank" rel="noopener">Open full resolution</a> <button class="btn" id="lbClose" type="button">Close</button></span></div>
+  <img id="lbImg" alt="">
+</div></dialog>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pct = (v, d = 1) => (v * 100).toFixed(d) + '%';
+const S = { config: null, models: [], best: null, file: null, objUrl: null, req: 0, results: null, tab: null, prevState: 'idle', gallery: [], gi: 0 };
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  let data = null;
+  try { data = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error((data && data.error) || `Request failed (${r.status})`);
+  return data;
+}
+
+/* ---------------- routing ---------------- */
+function route() {
+  const [view, arg] = (location.hash.slice(1) || 'test').split('/');
+  const v = ['test', 'train', 'results'].includes(view) ? view : 'test';
+  $$('section[id^=view-]').forEach(s => s.hidden = s.id !== 'view-' + v);
+  $$('[data-nav]').forEach(a => a.setAttribute('aria-current', a.dataset.nav === v ? 'page' : 'false'));
+  if (v === 'results') { if (arg) S.tab = arg; loadResults(); }
+  if (v === 'train') loadDataset();
+}
+window.addEventListener('hashchange', route);
+
+/* ---------------- test view ---------------- */
+async function loadModels() {
+  const d = await api('/api/models');
+  S.models = d.models; S.best = d.best;
+  const sel = $('#model'), keep = sel.value;
+  sel.innerHTML = d.models.length
+    ? d.models.map(m => `<option value="${m.key}">${esc(m.label)}${m.metrics.accuracy != null ? ' (' + pct(m.metrics.accuracy) + ')' : ''}</option>`).join('')
+    : '<option value="">No trained models</option>';
+  sel.disabled = !d.models.length;
+  sel.value = d.models.some(m => m.key === keep) ? keep : (d.best || '');
+  if (!$('#compareAll').dataset.touched) $('#compareAll').checked = d.models.length > 1;
+}
+
+function setFile(file) {
+  if (!file) return;
+  S.file = file;
+  if (S.objUrl) URL.revokeObjectURL(S.objUrl);
+  S.objUrl = URL.createObjectURL(file);
+  $('#photo').src = S.objUrl;
+  $('#ring').style.display = 'none';
+  $('#drop').hidden = true; $('#photoWrap').hidden = false; $('#another').hidden = false;
+  classify();
+}
+
+async function classify() {
+  if (!S.file) return;
+  if (!S.models.length) {
+    $('#verdict').innerHTML = `<div class="empty">No trained models yet. <a href="#train">Train one</a> first, then come back to test a sample.</div>`;
+    return;
+  }
+  const n = ++S.req;
+  const fd = new FormData();
+  fd.append('file', S.file);
+  fd.append('model', $('#model').value);
+  fd.append('type', $('input[name=itype]:checked').value);
+  fd.append('compare', $('#compareAll').checked ? '1' : '0');
+  $('#verdict').innerHTML = '<p class="muted">Classifying...</p>';
+  try {
+    const res = await api('/api/predict', { method: 'POST', body: fd });
+    if (n !== S.req) return;
+    renderVerdict(res);
+  } catch (e) {
+    if (n !== S.req) return;
+    $('#verdict').innerHTML = `<p class="err" role="alert">${esc(e.message)}</p>`;
+    $('#compare').hidden = true;
+    $('#ring').style.display = 'none';
+  }
+}
+
+function renderVerdict(r) {
+  const info = S.config.grade_info[r.prediction];
+  const entries = Object.entries(r.probabilities).sort((a, b) => b[1] - a[1]);
+  const low = r.confidence < 0.6;
+  $('#verdict').innerHTML = `
+    <p class="k">Predicted grade</p>
+    <div class="grade-row"><div class="grade">${esc(r.prediction)}</div>
+      <div class="swatch" style="background:${esc(r.swatch)}" role="img" aria-label="Average liquor colour ${esc(r.swatch)}" title="Average liquor colour ${esc(r.swatch)}"></div></div>
+    <p class="gname">${info ? `<strong>${esc(info.name)}.</strong> ${esc(info.note)}` : ''}</p>
+    <div class="conf"><b>${pct(r.confidence)}</b> confidence<div class="bar" style="margin-top:6px"><i style="width:${(r.confidence * 100).toFixed(1)}%"></i></div></div>
+    ${low ? '<p class="note">Low confidence. A sharp, evenly lit, top-down photo with the cup filling the frame usually helps.</p>' : ''}
+    <div class="probs">${entries.map(([name, p], i) => `<div class="prob${i === 0 ? ' top' : ''}"><span>${esc(name)}</span><div class="bar"><i style="width:${(p * 100).toFixed(1)}%"></i></div><span class="p">${pct(p)}</span></div>`).join('')}</div>
+    <div class="saw">${r.circle ? `<img src="${r.crop}" alt="Cropped cup used by the model">` : ''}
+      <span>${esc(r.label)}, ${r.latency_ms} ms. ${r.circle ? 'Cup found and cropped automatically.' : 'Image used as uploaded.'}</span></div>`;
+
+  const ring = $('#ring');
+  if (r.circle) {
+    const c = r.circle, ci = $('circle', ring);
+    ring.setAttribute('viewBox', `0 0 ${c.w} ${c.h}`);
+    ring.setAttribute('preserveAspectRatio', 'none');
+    ci.setAttribute('cx', c.x * c.w); ci.setAttribute('cy', c.y * c.h); ci.setAttribute('r', c.r * Math.max(c.w, c.h));
+    ring.style.display = '';
+  } else ring.style.display = 'none';
+
+  const box = $('#compare');
+  if (r.compare && r.compare.models.length) {
+    const sm = r.compare.summary;
+    const rows = r.compare.models.map(m => m.error
+      ? `<tr><td>${esc(m.label)}</td><td colspan="3" class="muted">${esc(m.error)}</td></tr>`
+      : `<tr class="${sm && m.prediction !== sm.ensemble_prediction ? 'odd' : ''}"><td>${esc(m.label)}</td><td>${esc(m.prediction)}</td><td class="n">${pct(m.confidence)}</td><td class="n">${m.latency_ms} ms</td></tr>`).join('');
+    box.innerHTML = `<h2>Every trained model</h2>
+      ${sm ? `<p class="agree">${Math.round(sm.agreement * sm.n_models)} of ${sm.n_models} models say <strong>${esc(sm.ensemble_prediction)}</strong>. Averaging their probabilities gives ${esc(sm.ensemble_prediction)} at ${pct(sm.ensemble_confidence)}.</p>` : ''}
+      <div class="scroll"><table><thead><tr><th>Model</th><th>Grade</th><th class="n">Confidence</th><th class="n">Time</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    box.hidden = false;
+  } else box.hidden = true;
+}
+
+function bindTest() {
+  const drop = $('#drop'), file = $('#file');
+  file.addEventListener('change', () => setFile(file.files[0]));
+  ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', e => setFile(e.dataTransfer.files[0]));
+  $('#another').addEventListener('click', () => { file.value = ''; file.click(); });
+  $('#model').addEventListener('change', classify);
+  $$('input[name=itype]').forEach(i => i.addEventListener('change', classify));
+  $('#compareAll').addEventListener('change', e => { e.target.dataset.touched = '1'; classify(); });
+}
+
+/* ---------------- train view ---------------- */
+const NUM_FIELDS = ['epochs', 'patience', 'batch_size', 'lr', 'img_size', 'dpi', 'weight_decay', 'dropout',
+                    'label_smoothing', 'color_jitter', 'trials', 'trial_epochs'];
+function buildTrainForm() {
+  const d = S.config.defaults;
+  NUM_FIELDS.forEach(k => { const el = $('#f_' + k); if (el) el.value = d[k]; });
+  $('#f_optimizer').value = d.optimizer; $('#f_monitor').value = d.monitor;
+  $('#modelChecks').innerHTML = S.config.models.map(m =>
+    `<label><input type="checkbox" name="model" value="${m.key}" checked> ${esc(m.label)}</label>`).join('');
+  $('#allModels').addEventListener('click', () => $$('input[name=model]').forEach(c => c.checked = true));
+  const syncTune = () => {
+    const on = $('#f_tune').checked;
+    $('#f_trials').disabled = $('#f_trial_epochs').disabled = !on;
+    $('#tuneNote').hidden = !on;
+  };
+  $('#f_tune').addEventListener('change', syncTune); syncTune();
+  $('#trainForm').addEventListener('submit', startTraining);
+  $('#stop').addEventListener('click', async () => { $('#stop').disabled = true; try { await api('/api/train/stop', { method: 'POST' }); } catch (e) {} });
+}
+
+async function loadDataset() {
+  try {
+    const d = await api('/api/dataset');
+    const classes = S.config.classes, sp = d.splits;
+    const cell = (split, c) => sp[split] == null ? '<td class="n muted">none</td>' : (sp[split].counts[c] == null ? '<td class="n err">missing</td>' : `<td class="n">${sp[split].counts[c]}</td>`);
+    $('#dataset').innerHTML = `<table class="ds"><thead><tr><th>Grade</th><th class="n">Train</th><th class="n">Validation</th><th class="n">Test</th></tr></thead><tbody>
+      ${classes.map(c => `<tr><td>${esc(c)}</td>${cell('train', c)}${cell('val', c)}${cell('test', c)}</tr>`).join('')}</tbody></table>
+      ${d.issues.length ? `<p class="err">${d.issues.map(esc).join('<br>')}</p>` : ''}
+      ${!d.has_test ? '<p class="small muted" style="margin:8px 0 0">No test folder. Final metrics will use the validation images, which also drive early stopping, so expect slightly optimistic numbers.</p>' : ''}`;
+  } catch (e) { $('#dataset').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+}
+
+function collectForm() {
+  const v = {};
+  NUM_FIELDS.forEach(k => { const el = $('#f_' + k); if (el && !el.disabled) v[k] = Number(el.value); });
+  v.optimizer = $('#f_optimizer').value; v.monitor = $('#f_monitor').value;
+  v.models = $$('input[name=model]:checked').map(c => c.value);
+  ['tune', 'pretrained', 'amp', 'class_weights', 'baselines'].forEach(k => v[k] = $('#f_' + k).checked);
+  return v;
+}
+
+async function startTraining(e) {
+  e.preventDefault();
+  const err = $('#trainErr'); err.hidden = true;
+  try { await api('/api/train/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(collectForm()) }); }
+  catch (ex) { err.textContent = ex.message; err.hidden = false; return; }
+  S.prevState = 'running';
+  await poll();
+  if (matchMedia('(max-width:900px)').matches) $('#job').scrollIntoView();
+}
+
+const fmtTime = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const fmtDur = s => s < 90 ? `${Math.round(s)} s` : s < 5400 ? `${(s / 60).toFixed(1)} min` : `${(s / 3600).toFixed(1)} h`;
+
+function drawChart(canvas, series) {
+  const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w) return;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  const c = canvas.getContext('2d'); c.scale(dpr, dpr); c.clearRect(0, 0, w, h);
+  const all = series.flatMap(s => s.data);
+  c.font = '11px system-ui, sans-serif'; c.fillStyle = '#66746b';
+  if (!all.length) { c.fillText('Waiting for the first epoch', 6, h / 2); return; }
+  let lo = Math.min(...all), hi = Math.max(...all);
+  if (lo === hi) { lo -= 1; hi += 1; }
+  const n = Math.max(...series.map(s => s.data.length)), left = 40, top = 8, bottom = 6;
+  const X = i => left + (n <= 1 ? 0 : i * (w - left - 8) / (n - 1));
+  const Y = v => h - bottom - (v - lo) / (hi - lo) * (h - top - bottom);
+  c.fillText(hi.toFixed(2), 2, top + 8); c.fillText(lo.toFixed(2), 2, h - bottom);
+  series.forEach(s => {
+    c.strokeStyle = s.color; c.lineWidth = 2; c.beginPath();
+    s.data.forEach((v, i) => i ? c.lineTo(X(i), Y(v)) : c.moveTo(X(i), Y(v)));
+    c.stroke();
+    const last = s.data.length - 1;
+    c.fillStyle = s.color; c.beginPath(); c.arc(X(last), Y(s.data[last]), 3.5, 0, 7); c.fill();
+  });
+}
+
+function modelRow(m) {
+  const stateText = {
+    pending: 'Waiting', tuning: m.tune ? `Tuning: trial ${m.tune.trial} of ${m.tune.of}${m.tune.best != null ? ', best validation loss ' + m.tune.best.toFixed(3) : ''}` : 'Tuning',
+    training: m.epochs ? `Training: epoch ${m.epoch} of ${m.epochs} (stops early if validation stalls)` : 'Starting', plots: 'Drawing graphs', done: 'Finished'
+  }[m.state] || m.state;
+  const cls = m.state === 'done' ? 'ok' : (['tuning', 'training', 'plots'].includes(m.state) ? 'active' : '');
+  const tuneBar = m.state === 'tuning' && m.tune ? `<div class="bar" style="margin-bottom:10px"><i style="width:${(m.tune.trial / m.tune.of * 100).toFixed(0)}%"></i></div>` : '';
+  const done = m.metrics ? `<p style="margin:10px 0 0">Accuracy <strong>${pct(m.metrics.accuracy)}</strong>, F1 ${m.metrics.f1.toFixed(3)}, best epoch ${m.best_epoch}. <a href="#results/${m.key}">View graphs</a></p>` : '';
+  const tuned = m.tune && m.tune.best_params ? `<p class="small muted" style="margin:8px 0 0">Best settings found: ${Object.entries(m.tune.best_params).map(([k, v]) => `${k.replace('_', ' ')} ${typeof v === 'number' ? +v.toPrecision(3) : v}`).join(', ')}</p>` : '';
+  return `<article class="mrow"><header><h3>${esc(m.label)}</h3><span class="st ${cls}">${esc(stateText)}</span></header>${tuneBar}
+    <div class="charts"><div><canvas data-m="${m.key}" data-k="loss" aria-label="Loss per epoch"></canvas><small>Loss <span class="sw" style="background:#2f6b4f"></span>train <span class="sw" style="background:#b07a14"></span>validation</small></div>
+    <div><canvas data-m="${m.key}" data-k="acc" aria-label="Accuracy per epoch"></canvas><small>Accuracy (%) <span class="sw" style="background:#2f6b4f"></span>train <span class="sw" style="background:#b07a14"></span>validation</small></div></div>${tuned}${done}</article>`;
+}
+
+function renderTrain(st) {
+  const running = st.state === 'running';
+  $('#idle').hidden = st.state !== 'idle'; $('#job').hidden = st.state === 'idle';
+  $('#start').disabled = running; $('#live').hidden = !running;
+  if (st.state === 'idle') return;
+  const names = { running: 'Training in progress', finished: 'Training finished', failed: 'Training failed', stopped: 'Training stopped' };
+  const done = st.models.filter(m => m.state === 'done').length;
+  const phase = st.plan && st.plan.phase === 'baselines' ? 'Preparing the SVM and random forest comparison. ' : '';
+  $('#jobState').textContent = names[st.state];
+  $('#jobDetail').textContent = `${phase}${fmtTime(st.elapsed)} elapsed, ${done} of ${st.models.length} models finished${st.plan && st.plan.device ? ', on ' + st.plan.device : ''}`;
+  const stop = $('#stop'); stop.hidden = !running; if (running) stop.disabled = false;
+  const jerr = $('#jobErr');
+  jerr.hidden = !(st.state === 'failed');
+  if (st.state === 'failed') { jerr.textContent = (st.error || 'The training process exited with an error.') + ' The log below has the details.'; $('#logBox').open = true; }
+  if (st.state === 'stopped') { jerr.hidden = false; jerr.textContent = 'Stopped. Models that finished before this point are kept.'; jerr.style.color = 'var(--muted)'; } else jerr.style.color = '';
+  $('#models').innerHTML = st.models.map(modelRow).join('');
+  st.models.forEach(m => {
+    $$(`canvas[data-m="${m.key}"]`).forEach(cv => {
+      const h = m.history, a = cv.dataset.k === 'acc';
+      drawChart(cv, [{ data: a ? h.train_acc : h.train_loss, color: '#2f6b4f' }, { data: a ? h.val_acc : h.val_loss, color: '#b07a14' }]);
+    });
+  });
+  const log = $('#log'), atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+  log.textContent = st.log || '';
+  if (atEnd) log.scrollTop = log.scrollHeight;
+}
+
+async function poll() {
+  try {
+    const st = await api('/api/train/status');
+    renderTrain(st);
+    if (S.prevState === 'running' && st.state !== 'running') { loadModels(); if (!$('#view-results').hidden) loadResults(); }
+    S.prevState = st.state;
+  } catch (e) { /* server restarting; try again next tick */ }
+}
+
+/* ---------------- results view ---------------- */
+async function loadResults() {
+  try { S.results = await api('/api/results'); } catch (e) { $('#resultsBody').innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+  renderResults();
+}
+
+function fmtParams(p) {
+  const f = (k, d) => p[k] == null ? '' : (typeof p[k] === 'number' ? +p[k].toPrecision(d) : p[k]);
+  return `${esc(p.optimizer)}, learning rate ${f('lr', 3)}, batch size ${f('batch_size', 3)}, dropout ${f('dropout', 2)}, weight decay ${f('weight_decay', 2)}, label smoothing ${f('label_smoothing', 2)}, colour jitter ${f('color_jitter', 2)}`;
+}
+
+function renderResults() {
+  const R = S.results, box = $('#resultsBody');
+  if (!R || !R.models.length) { box.innerHTML = `<div class="empty">No results yet. <a href="#train">Train a model</a> and its metrics and graphs will show up here.</div>`; return; }
+  const models = [...R.models].sort((a, b) => b.metrics.accuracy - a.metrics.accuracy);
+  const keys = models.map(m => m.key);
+  if (R.comparison.length) keys.unshift('comparison');
+  if (!keys.includes(S.tab)) S.tab = keys[0];
+  const m = models.find(x => x.key === S.tab);
+  const label = k => k === 'comparison' ? 'Model comparison' : models.find(x => x.key === k).label;
+  const rows = models.map(r => `<tr class="pick" data-k="${r.key}"><td><strong>${esc(r.label)}</strong></td>
+    <td class="n">${pct(r.metrics.accuracy)}</td><td class="n">${r.metrics.precision.toFixed(3)}</td><td class="n">${r.metrics.recall.toFixed(3)}</td>
+    <td class="n">${r.metrics.f1.toFixed(3)}</td><td class="n">${r.metrics.iou.toFixed(3)}</td><td class="n">${r.size_mb.toFixed(1)} MB</td>
+    <td class="n">${r.latency_ms.toFixed(1)} ms</td><td class="n">${r.best_epoch} of ${r.epochs_ran}</td></tr>`).join('');
+  let facts = '', plots;
+  if (m) {
+    const b = m.baselines;
+    facts = `<div class="facts"><p>Measured on the ${esc(m.eval_split)} split (${m.n_eval} images). Trained with ${m.tuned ? 'tuned' : 'chosen'} settings: ${fmtParams(m.params)}.</p>
+      <p>Best epoch ${m.best_epoch}; training ${m.stopped_early ? 'stopped early after' : 'ran'} ${m.epochs_ran} epochs in ${fmtDur(m.train_seconds)}.${b ? ` On frozen ResNet18 features, a linear SVM scores ${pct(b.svm_acc)} and a random forest ${pct(b.rf_acc)}.` : ''}</p></div>`;
+    plots = m.plots;
+  } else plots = R.comparison;
+  box.innerHTML = `<div class="scroll"><table><thead><tr><th>Model</th><th class="n">Accuracy</th><th class="n">Precision</th><th class="n">Recall</th><th class="n">F1</th><th class="n">IoU</th><th class="n">Size</th><th class="n">Per image</th><th class="n">Best epoch</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="tabs" role="group" aria-label="Graph set">${keys.map(k => `<button type="button" data-t="${k}" aria-pressed="${k === S.tab}">${esc(label(k))}</button>`).join('')}</div>${facts}
+    ${plots.length ? `<div class="gallery">${plots.map((p, i) => `<figure><button type="button" data-i="${i}" aria-label="Enlarge ${esc(p.title)}"><img src="${p.url}" alt="${esc(p.title)}" loading="lazy"></button><figcaption>${esc(p.title)}</figcaption></figure>`).join('')}</div>` : '<p class="muted">No graphs were saved for this run.</p>'}`;
+  S.gallery = plots;
+  $$('tr.pick', box).forEach(tr => tr.addEventListener('click', () => { S.tab = tr.dataset.k; location.hash = '#results/' + S.tab; renderResults(); }));
+  $$('.tabs button', box).forEach(b => b.addEventListener('click', () => { S.tab = b.dataset.t; history.replaceState(null, '', '#results/' + S.tab); renderResults(); }));
+  $$('.gallery button', box).forEach(b => b.addEventListener('click', () => openLightbox(+b.dataset.i)));
+}
+
+function openLightbox(i) {
+  const g = S.gallery; if (!g.length) return;
+  S.gi = (i + g.length) % g.length;
+  const p = g[S.gi];
+  $('#lbImg').src = p.url; $('#lbImg').alt = p.title; $('#lbTitle').textContent = p.title; $('#lbOpen').href = p.url;
+  const dlg = $('#lightbox'); if (!dlg.open) dlg.showModal();
+}
+
+function bindLightbox() {
+  $('#lbClose').addEventListener('click', () => $('#lightbox').close());
+  $('#lbPrev').addEventListener('click', () => openLightbox(S.gi - 1));
+  $('#lbNext').addEventListener('click', () => openLightbox(S.gi + 1));
+  $('#lightbox').addEventListener('keydown', e => { if (e.key === 'ArrowLeft') openLightbox(S.gi - 1); if (e.key === 'ArrowRight') openLightbox(S.gi + 1); });
+  $('#lightbox').addEventListener('click', e => { if (e.target === $('#lightbox')) $('#lightbox').close(); });
+}
+
+/* ---------------- start ---------------- */
+(async function init() {
+  try {
+    S.config = await api('/api/config');
+    $('#device').textContent = 'Running on ' + S.config.device.toUpperCase();
+    bindTest(); bindLightbox(); buildTrainForm();
+    await loadModels();
+    route();
+    setInterval(poll, 1500); poll();
+  } catch (e) {
+    document.querySelector('main').innerHTML = `<p class="err">Could not reach the server: ${esc(e.message)}</p>`;
+  }
+})();
+</script>
+</body>
+</html>
